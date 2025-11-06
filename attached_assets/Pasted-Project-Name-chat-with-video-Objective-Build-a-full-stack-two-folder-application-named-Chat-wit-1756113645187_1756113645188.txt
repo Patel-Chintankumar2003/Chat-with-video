@@ -1,0 +1,206 @@
+Project Name: chat-with-video
+
+Objective: Build a full-stack, two-folder application named "Chat with Video". The application will have a frontend for user interaction (chat and video management) and a backend to handle video processing, vector embeddings, and LLM communication.
+
+1. Core File Structure
+First, create the main project directory and the two sub-folders.
+
+chat-with-video/
+├── backend/
+└── frontend/
+2. Backend Setup (Python & FastAPI)
+Navigate into the backend/ folder and set up the Python environment and project files.
+
+Instructions:
+
+Create a virtual environment and install the required packages.
+
+Create an app.py file for the main FastAPI application.
+
+Create a requirements.txt file listing all the Python dependencies.
+
+Create a .env file to store sensitive keys.
+
+backend/requirements.txt
+
+fastapi
+uvicorn
+python-dotenv
+pymongo
+qdrant-client
+google-generativeai
+pytube
+pydantic
+moviepy
+openai-whisper
+backend/.env
+
+This file will store all the necessary API keys and database connection strings.
+
+Code snippet
+
+# Gemini API Key for LLM access
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+
+# MongoDB Connection Details
+MONGO_DB_CONNECTION_STRING=YOUR_MONGODB_CONNECTION_STRING
+MONGO_DB_NAME=video_db
+
+# Qdrant Vector Database Details
+QDRANT_API_KEY=YOUR_QDRANT_API_KEY
+QDRANT_URL=YOUR_QDRANT_URL
+QDRANT_COLLECTION_NAME=video_vectors
+
+# Optional: If you need a temporary local directory for video uploads
+UPLOAD_FOLDER=./temp_uploads
+backend/app.py
+
+Create a detailed FastAPI application with the following components and logic.
+
+Imports: Import necessary modules like FastAPI, dotenv, pymongo, qdrant-client, google-generativeai, etc.
+
+Initialization:
+
+Load environment variables from .env.
+
+Initialize FastAPI app with CORS middleware to allow the frontend to connect.
+
+Connect to MongoDB using the MONGO_DB_CONNECTION_STRING.
+
+Initialize the Qdrant client using QDRANT_URL and QDRANT_API_KEY.
+
+Initialize the Gemini API with your GEMINI_API_KEY.
+
+Transcription Logic:
+
+Create a helper function transcribe_video(video_path: str) that uses the moviepy and openai-whisper libraries to extract audio from a video file and convert it into a text transcript.
+
+Vectorization Logic:
+
+Create a helper function create_embedding(text: str) that uses the google-generativeai library to create a text embedding (a numerical vector) from the transcribed text.
+
+MongoDB Endpoints:
+
+POST /api/videos:
+
+Accept a video file upload.
+
+Save the video file to the UPLOAD_FOLDER.
+
+Call transcribe_video to get the transcript.
+
+Store the video metadata (title, transcript, upload date) in a MongoDB document.
+
+Generate a vector embedding from the transcript using create_embedding.
+
+Return a success message.
+
+GET /api/videos:
+
+Fetch all video metadata from the MongoDB collection.
+
+Return the list of videos.
+
+DELETE /api/videos/{video_id}:
+
+Delete a video document from the MongoDB collection.
+
+Also delete the corresponding vector embedding from the Qdrant collection using the same ID.
+
+Return a success message.
+
+Qdrant Endpoints (Internal Logic):
+
+POST /api/vectors: This will not be a public endpoint, but a function to be called internally from the POST /api/videos endpoint.
+
+Create a point in the Qdrant collection with the video ID and the generated embedding.
+
+Chat Endpoint:
+
+POST /api/chat:
+
+Accept a JSON body with a query string from the user.
+
+Generate a vector embedding for the user's query.
+
+Perform a similarity search in Qdrant to find the top 3 most relevant video transcripts based on the query embedding.
+
+Retrieve the full transcripts for these videos from MongoDB using their IDs.
+
+Construct a prompt for the Gemini LLM. The prompt should include the user's query and the retrieved transcripts as context (this is a technique known as Retrieval-Augmented Generation or RAG).
+
+Send the RAG prompt to the Gemini API.
+
+Return the LLM's response.
+
+3. Frontend Setup (React & TypeScript)
+Navigate into the frontend/ folder and set up the React application.
+
+Instructions:
+
+Use create-react-app with the TypeScript template or a similar tool to initialize the project.
+
+Install the required packages for styling and API calls.
+
+Create the main components.
+
+frontend/package.json
+
+JSON
+
+{
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "typescript": "^5.0.0",
+    "tailwindcss": "^3.0.0",
+    "axios": "^1.6.0"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.19",
+    "postcss": "^8.4.38"
+  }
+}
+frontend/.env
+
+This file will store the backend URL for API calls.
+
+Code snippet
+
+REACT_APP_BACKEND_URL=http://localhost:8000
+frontend/src/
+
+Create the following components and files.
+
+tailwind.config.js: Configure Tailwind CSS for the project.
+
+App.tsx: The main application component.
+
+Use a two-column layout. The left column will be the chat interface. The right column will be the video management dashboard. Use Tailwind CSS for styling.
+
+components/Chat.tsx:
+
+A component to display the chat history.
+
+An input field for the user's query.
+
+A button to send the query.
+
+Use axios to make a POST request to /api/chat on the backend and display the response.
+
+components/VideoManager.tsx:
+
+A dashboard to display the list of uploaded videos.
+
+For each video, show its title and an option to delete it.
+
+A form to upload a new video file. Use axios to make a POST request to /api/videos.
+
+4. Final Instructions
+Ensure the backend is running with uvicorn app:app --reload.
+
+Ensure the frontend is running with npm start.
+
+Verify that all API calls from the frontend to the backend are working correctly.
+
+Implement proper error handling and loading states in both the backend and frontend for a smooth user experience.
