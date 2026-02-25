@@ -1,23 +1,22 @@
+import "dotenv/config";
+
 import { createServer } from "http";
 import express, { type Request, Response, NextFunction } from "express";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
-import dotenv from "dotenv";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import cors from "cors";
 
-dotenv.config();
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Ensure uploads directory exists
-const uploadsDir = path.join(__dirname, "uploads");
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-  console.log("Created uploads directory:", uploadsDir);
+// Ensure uploads directory exists in the root
+const rootUploadsDir = path.resolve(__dirname, "..", "uploads");
+if (!fs.existsSync(rootUploadsDir)) {
+  fs.mkdirSync(rootUploadsDir, { recursive: true });
+  console.log("Created uploads directory in root:", rootUploadsDir);
 }
 
 const app = express();
@@ -34,8 +33,8 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// Serve static uploads
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+// Serve static uploads from root
+app.use("/uploads", express.static(path.resolve(__dirname, "..", "uploads")));
 
 // Custom logging middleware
 app.use((req, res, next) => {
@@ -97,9 +96,8 @@ app.use((req, res, next) => {
   // Start listening
   const port = parseInt(process.env.PORT || "3000", 10);
   server.listen(port, "0.0.0.0", () => {
-    log(`🚀 Server running on port ${port}`);
-    log(
-      `✅ VITE_GEMINI_API_KEY loaded: ${
+    log(`🚀 SERVER RESTARTED AT: ${new Date().toLocaleTimeString()}`);
+    log(`✅ VITE_GEMINI_API_KEY loaded: ${
         process.env.VITE_GEMINI_API_KEY ? "yes" : "no"
       }`
     );

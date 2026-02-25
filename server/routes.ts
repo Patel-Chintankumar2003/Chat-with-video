@@ -17,8 +17,8 @@ const __dirname = path.dirname(__filename);
 // Configure multer for file uploads
 const storageConfig = multer.diskStorage({
   destination: (req, file, cb) => {
-    const uploadsDir = path.join(__dirname, "uploads");
-    cb(null, uploadsDir);
+    const rootUploadsDir = path.resolve(__dirname, "..", "uploads");
+    cb(null, rootUploadsDir);
   },
   filename: (req, file, cb) => {
     // Generate a unique filename with original extension
@@ -48,7 +48,8 @@ export async function registerRoutes(app: Express): Promise<void> {
 
 
   // Serve uploaded videos statically
-  app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+  // Serve uploaded videos statically from root
+  app.use('/uploads', express.static(path.resolve(__dirname, '..', 'uploads')));
 
   // Get all videos
   app.get("/api/videos", async (req, res) => {

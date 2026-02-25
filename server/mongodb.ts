@@ -7,7 +7,7 @@ declare global {
   var _mongoClientPromise: Promise<MongoClient> | undefined;
 }
 
-const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/video-chat-app";
+const uri = process.env.MONGO_URI;
 if (!uri) {
   throw new Error("Missing MONGO_URI environment variable");
 }

@@ -1,8 +1,6 @@
-// src/server/services/gemini.ts
-import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from "@google/generative-ai";
-import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
+import { GoogleGenAI } from "@google/genai";
+import { GoogleCustomEmbeddings } from "./embeddings";
 import { PineconeStore } from "@langchain/pinecone";
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { PromptTemplate } from "@langchain/core/prompts";
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { RunnableSequence } from "@langchain/core/runnables";
@@ -17,20 +15,23 @@ if (!apiKey) {
   throw new Error("Missing GOOGLE_API_KEY environment variable");
 }
 
-const embeddings = new GoogleGenerativeAIEmbeddings({
+const embeddings = new GoogleCustomEmbeddings({
   apiKey,
-  model: "embedding-001",
+  dimensionality: 768,
 });
 
-const model = new ChatGoogleGenerativeAI({
-  apiKey,
-  // FIXED: Corrected the model name to the stable version
-  model: "gemini-1.5-flash", 
-  maxOutputTokens: 2048,
-  safetySettings: [
-    { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE },
-  ],
-});
+const genAI = new GoogleGenAI({ apiKey: apiKey! });
+
+// Helper to use genAI with LangChain parser logic if needed, 
+// for now we'll call it directly or through a small wrapper since LangChain 
+// might not have a native @google/genai (new SDK) wrapper yet.
+async function callGemini(prompt: string): Promise<string> {
+  const result = await genAI.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: prompt
+  });
+  return result.text || "";
+}
 
 export async function generateChatResponse(userMessage: string, chatHistory: ChatMessage[]): Promise<string> {
   try {
@@ -42,17 +43,14 @@ export async function generateChatResponse(userMessage: string, chatHistory: Cha
     if (history.length > 0) {
       console.log("🤔 Rephrasing question with history...");
       
-      // FIXED: A much more robust and directive prompt
       const standaloneQuestionTemplate = `You are a query rephrasing expert. Your task is to rephrase a follow-up question into a standalone question, using the conversation history for context.
 ONLY output the rephrased question, and nothing else. Do not add any conversational text, explanations, or prefixes.
 
-History: {history}
-Follow-up question: {question}
+History: ${history}
+Follow-up question: ${userMessage}
 Rephrased Standalone Question:`;
 
-      const standaloneQuestionPrompt = PromptTemplate.fromTemplate(standaloneQuestionTemplate);
-      const chain = standaloneQuestionPrompt.pipe(model).pipe(new StringOutputParser());
-      standaloneQuestion = await chain.invoke({ question: userMessage, history: history });
+      standaloneQuestion = await callGemini(standaloneQuestionTemplate);
     }
 
     console.log("❓ Standalone Question:", standaloneQuestion);
@@ -93,16 +91,14 @@ Do not just list the descriptions. Create a fluent, paragraph-style summary.
 If the context is truly insufficient to answer the question, and only in that case, reply with: "I'm sorry, I don't have enough information from the video to answer that question."
 
 CONTEXT:
-{context}
+${context}
 
 QUESTION:
-{question}
+${standaloneQuestion}
 
 ANSWER:`;
 
-    const answerPrompt = PromptTemplate.fromTemplate(answerTemplate);
-    const answerChain = answerPrompt.pipe(model).pipe(new StringOutputParser());
-    const answer = await answerChain.invoke({ question: standaloneQuestion, context: context });
+    const answer = await callGemini(answerTemplate);
 
     console.log("✅ Generated Answer:", answer);
     return answer;
